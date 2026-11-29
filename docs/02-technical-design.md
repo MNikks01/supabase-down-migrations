@@ -80,6 +80,20 @@ After a rollback the versions are pending again, so `supabase db push` would re-
   - a Docker build, a run against the example and a Trivy scan
   - CodeQL and `npm audit`
 
+## Security
+
+- **No server and no network listener:** it's a CLI, so there's no API surface to rate-limit or authenticate. The database credentials are the access control.
+- **Credentials:** only from `--db-url` or `SUPABASE_DB_URL`. They're never printed (a test checks that the password isn't echoed) and are redacted in logs.
+- **Hosted databases:** need `--confirm <host>`, checked before any connection is made.
+- **Destructive paths are guarded:**
+  - `verify` refuses any scratch database that isn't empty.
+  - `down` refuses data loss unless accepted, and backs up affected tables first.
+  - `down` is all-or-nothing, under a lock.
+  - Generated drafts with manual steps can't run until a person edits them.
+- **SQL comes only from the project's own migration and rollback files** (trusted, code-reviewed input). Version arguments must name an existing or applied migration, and file names must match `<14 digits>_<name>.sql`.
+- **Least privilege:** `status` and `down --dry-run` need only read access to `supabase_migrations` and the affected tables. `down` needs the owner of the objects it changes. Use a dedicated migration role, not a personal login.
+- **Container and CI:** a non-root Docker image, plus `npm audit`, CodeQL, a Trivy image scan and Dependabot (npm, actions, docker).
+
 ## Honest limits
 
 1. **Reversal is schema-level.** Data that a down deletes is backed up, not merged back automatically.
